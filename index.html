@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Juego de Memoria - Rompe Hielos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Poppins', sans-serif;
+        }
+        
+        .card-flip {
+            transform-style: preserve-3d;
+            transition: transform 0.6s;
+        }
+        
+        .card-flip.flipped {
+            transform: rotateY(180deg);
+        }
+        
+        .card-front, .card-back {
+            backface-visibility: hidden;
+            position: absolute;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .card-back {
+            transform: rotateY(180deg);
+        }
+        
+        .bounce-in {
+            animation: bounceIn 0.5s ease-out;
+        }
+        
+        @keyframes bounceIn {
+            0% { transform: scale(0.3); opacity: 0; }
+            50% { transform: scale(1.05); }
+            70% { transform: scale(0.9); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-purple-400 via-pink-500 to-red-500 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-white mb-2">🧠 Juego de Memoria</h1>
+            <p class="text-xl text-white/90">Rompe Hielos para Equipos</p>
+            <div class="mt-4 bg-white/20 backdrop-blur-sm rounded-lg p-4 inline-block">
+                <div class="flex items-center justify-center space-x-6 text-white">
+                    <div class="text-center">
+                        <div class="text-2xl font-bold" id="moves">0</div>
+                        <div class="text-sm">Movimientos</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-2xl font-bold" id="matches">0/6</div>
+                        <div class="text-sm">Pares</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-2xl font-bold" id="timer">00:00</div>
+                        <div class="text-sm">Tiempo</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Board -->
+        <div class="max-w-2xl mx-auto mb-8">
+            <div class="grid grid-cols-4 gap-4" id="gameBoard">
+                <!-- Cards will be generated here -->
+            </div>
+        </div>
+
+        <!-- Control Buttons -->
+        <div class="text-center mb-8">
+            <button onclick="resetGame()" class="bg-white text-purple-600 px-6 py-3 rounded-full font-semibold hover:bg-purple-50 transition-colors mr-4">
+                🔄 Nuevo Juego
+            </button>
+        </div>
+
+        <!-- Questions Modal -->
+        <div id="questionsModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50">
+            <div class="bg-white rounded-2xl p-8 max-w-2xl mx-4 max-h-[80vh] overflow-y-auto">
+                <div class="text-center mb-6">
+                    <h2 class="text-3xl font-bold text-purple-600 mb-2">💬 Preguntas Rompe Hielos</h2>
+                    <p class="text-gray-600">¡Perfectas para conocerse mejor en equipo!</p>
+                </div>
+                
+                <div class="space-y-4" id="questionsList">
+                    <!-- Questions will be loaded here -->
+                </div>
+                
+                <div class="text-center mt-6">
+                    <button onclick="hideQuestions()" class="bg-purple-600 text-white px-6 py-3 rounded-full font-semibold hover:bg-purple-700 transition-colors">
+                        Cerrar
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Win Modal -->
+        <div id="winModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50">
+            <div class="bg-white rounded-2xl p-8 text-center max-w-md mx-4">
+                <div class="text-6xl mb-4">🎉</div>
+                <h2 class="text-3xl font-bold text-purple-600 mb-4">¡Felicitaciones!</h2>
+                <p class="text-gray-600 mb-2">Has completado el juego</p>
+                <div class="bg-purple-50 rounded-lg p-4 mb-6">
+                    <div class="text-2xl font-bold text-purple-600" id="finalStats"></div>
+                </div>
+                <button onclick="resetGame(); hideWinModal();" class="bg-purple-600 text-white px-6 py-3 rounded-full font-semibold hover:bg-purple-700 transition-colors">
+                    Jugar de Nuevo
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Game variables
+        let cards = [];
+        let flippedCards = [];
+        let moves = 0;
+        let matches = 0;
+        let gameStarted = false;
+        let startTime = null;
+        let timerInterval = null;
+
+        // Emoji pairs for the memory game
+        const emojiPairs = ['🚀', '💡', '🎯', '⭐', '🔥', '💎'];
+        
+        // Ice breaker questions
+        const iceBreakers = [
+            "¿Qué emoji describe mejor tu mañana?",
+            "¿Cuál es una habilidad laboral que te enorgullece haber desarrollado?",
+            "Si fueras un superhéroe en el trabajo, ¿cuál sería tu superpoder?",
+            "¿Qué tradición familiar te gusta más?",
+            "¿Cuál es tu lugar favorito para trabajar desde casa?",
+            "¿Qué aplicación usas más en tu teléfono (además del trabajo)?",
+            "¿Cuál es tu ritual matutino favorito?",
+            "Si pudieras aprender cualquier habilidad nueva, ¿cuál sería?",
+            "¿Qué te motiva más en un proyecto de equipo?",
+            "¿Cuál es tu forma favorita de celebrar los logros del equipo?"
+        ];
+
+        // Initialize game
+        function initGame() {
+            createCards();
+            shuffleCards();
+            renderCards();
+            resetStats();
+        }
+
+        // Create card pairs
+        function createCards() {
+            cards = [];
+            emojiPairs.forEach(emoji => {
+                cards.push({ emoji, id: Math.random(), flipped: false, matched: false });
+                cards.push({ emoji, id: Math.random(), flipped: false, matched: false });
+            });
+        }
+
+        // Shuffle cards
+        function shuffleCards() {
+            for (let i = cards.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [cards[i], cards[j]] = [cards[j], cards[i]];
+            }
+        }
+
+        // Render cards on board
+        function renderCards() {
+            const gameBoard = document.getElementById('gameBoard');
+            gameBoard.innerHTML = '';
+            
+            cards.forEach((card, index) => {
+                const cardElement = document.createElement('div');
+                cardElement.className = 'relative w-20 h-20 cursor-pointer';
+                cardElement.innerHTML = `
+                    <div class="card-flip w-full h-full ${card.flipped ? 'flipped' : ''}" onclick="flipCard(${index})">
+                        <div class="card-front bg-gradient-to-br from-blue-400 to-purple-600 rounded-xl shadow-lg flex items-center justify-center">
+                            <div class="text-white text-2xl font-bold">?</div>
+                        </div>
+                        <div class="card-back bg-white rounded-xl shadow-lg flex items-center justify-center border-4 ${card.matched ? 'border-green-400' : 'border-purple-200'}">
+                            <div class="text-3xl">${card.emoji}</div>
+                        </div>
+                    </div>
+                `;
+                gameBoard.appendChild(cardElement);
+            });
+        }
+
+        // Flip card
+        function flipCard(index) {
+            if (flippedCards.length >= 2 || cards[index].flipped || cards[index].matched) return;
+            
+            if (!gameStarted) {
+                startGame();
+            }
+            
+            cards[index].flipped = true;
+            flippedCards.push(index);
+            renderCards();
+            
+            if (flippedCards.length === 2) {
+                moves++;
+                updateStats();
+                setTimeout(checkMatch, 1000);
+            }
+        }
+
+        // Check for match
+        function checkMatch() {
+            const [first, second] = flippedCards;
+            
+            if (cards[first].emoji === cards[second].emoji) {
+                cards[first].matched = true;
+                cards[second].matched = true;
+                matches++;
+                
+                if (matches === 6) {
+                    setTimeout(showWinModal, 500);
+                }
+            } else {
+                cards[first].flipped = false;
+                cards[second].flipped = false;
+            }
+            
+            flippedCards = [];
+            renderCards();
+            updateStats();
+        }
+
+        // Start game timer
+        function startGame() {
+            gameStarted = true;
+            startTime = Date.now();
+            timerInterval = setInterval(updateTimer, 1000);
+        }
+
+        // Update timer
+        function updateTimer() {
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            const minutes = Math.floor(elapsed / 60).toString().padStart(2, '0');
+            const seconds = (elapsed % 60).toString().padStart(2, '0');
+            document.getElementById('timer').textContent = `${minutes}:${seconds}`;
+        }
+
+        // Update stats
+        function updateStats() {
+            document.getElementById('moves').textContent = moves;
+            document.getElementById('matches').textContent = `${matches}/6`;
+        }
+
+        // Reset stats
+        function resetStats() {
+            moves = 0;
+            matches = 0;
+            gameStarted = false;
+            flippedCards = [];
+            if (timerInterval) clearInterval(timerInterval);
+            document.getElementById('timer').textContent = '00:00';
+            updateStats();
+        }
+
+        // Reset game
+        function resetGame() {
+            resetStats();
+            initGame();
+        }
+
+        // Show questions modal
+        function showQuestions() {
+            const questionsList = document.getElementById('questionsList');
+            questionsList.innerHTML = '';
+            
+            iceBreakers.forEach((question, index) => {
+                const questionElement = document.createElement('div');
+                questionElement.className = 'bg-gradient-to-r from-purple-50 to-pink-50 rounded-lg p-4 border-l-4 border-purple-400';
+                questionElement.innerHTML = `
+                    <div class="flex items-start space-x-3">
+                        <div class="bg-purple-100 text-purple-600 rounded-full w-8 h-8 flex items-center justify-center font-bold text-sm">
+                            ${index + 1}
+                        </div>
+                        <div class="text-gray-700 font-medium">${question}</div>
+                    </div>
+                `;
+                questionsList.appendChild(questionElement);
+            });
+            
+            document.getElementById('questionsModal').classList.remove('hidden');
+            document.getElementById('questionsModal').classList.add('flex');
+        }
+
+        // Hide questions modal
+        function hideQuestions() {
+            document.getElementById('questionsModal').classList.add('hidden');
+            document.getElementById('questionsModal').classList.remove('flex');
+        }
+
+        // Show win modal
+        function showWinModal() {
+            if (timerInterval) clearInterval(timerInterval);
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            const minutes = Math.floor(elapsed / 60);
+            const seconds = elapsed % 60;
+            
+            document.getElementById('finalStats').innerHTML = `
+                <div>Tiempo: ${minutes}:${seconds.toString().padStart(2, '0')}</div>
+                <div>Movimientos: ${moves}</div>
+            `;
+            
+            document.getElementById('winModal').classList.remove('hidden');
+            document.getElementById('winModal').classList.add('flex');
+        }
+
+        // Hide win modal
+        function hideWinModal() {
+            document.getElementById('winModal').classList.add('hidden');
+            document.getElementById('winModal').classList.remove('flex');
+        }
+
+        // Initialize game on load
+        initGame();
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'97890cbe65824c26',t:'MTc1Njc3NDYwOS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
