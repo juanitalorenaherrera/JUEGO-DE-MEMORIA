@@ -19,16 +19,6 @@ Contador de pares encontrados.
 
 Reloj con tiempo real.
 
-Modal de victoria con estadísticas finales.
-
-🎤 Sección de Preguntas Rompe Hielos
-
-Modal con preguntas para dinamizar el ambiente.
-
-Estilo visual suave, amigable y profesional.
-
-Ideal para equipos remotos o presenciales.
-
 🎨 Diseño moderno
 
 Gradientes llamativos (morado, rosa, rojo).
@@ -61,20 +51,6 @@ Estilos personalizados.
 Lógica completa del juego.
 
 Render dinámico de cartas.
-
-Modales para preguntas y victoria.
-
-🎮 Cómo usarlo
-
-Descarga el archivo index.html.
-
-Ábrelo directamente en tu navegador favorito (Chrome, Edge, Firefox…).
-
-Haz clic en cualquier carta para empezar el juego.
-
-Cuando completes las 6 parejas, verás tus estadísticas.
-
-Si quieres lanzar preguntas rompe-hielos, activa el modal desde la lógica que ya está lista (función showQuestions()).
 
 🛠️ Cómo funciona
 
